@@ -1,0 +1,61 @@
+FROM node:18-alpine AS builder
+
+WORKDIR /app
+
+# Copy all package files from root
+COPY package*.json ./
+
+# Install root dependencies
+RUN npm install --legacy-peer-deps
+
+# Copy frontend package files
+COPY frontend/package*.json ./frontend/
+
+# Install frontend dependencies
+RUN cd frontend && npm install --legacy-peer-deps
+
+# Copy frontend source
+COPY frontend ./frontend
+
+# Build Next.js app
+RUN cd frontend && npm run build
+
+# Production stage
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Copy entrypoint script
+COPY frontend-entrypoint.sh .
+RUN chmod +x frontend-entrypoint.sh
+
+# Install curl for health checks
+RUN apk add --no-cache curl
+
+# Create frontend directory
+RUN mkdir -p /app/frontend/deployments
+
+# Copy frontend package files
+COPY frontend/package*.json ./frontend/
+
+# Install production dependencies only
+WORKDIR /app/frontend
+RUN npm install --legacy-peer-deps --production
+
+# Copy built app from builder
+COPY --from=builder /app/frontend/.next ./.next
+COPY --from=builder /app/frontend/public ./public
+COPY --from=builder /app/frontend/node_modules ./node_modules
+
+# Back to app root
+WORKDIR /app
+
+# Expose port for Next.js
+EXPOSE 3000
+
+# Set environment
+ENV NODE_ENV=production
+ENV NEXT_PUBLIC_RPC_URL=http://hardhat-node:8545
+
+# Run entrypoint script
+CMD ["./frontend-entrypoint.sh"]

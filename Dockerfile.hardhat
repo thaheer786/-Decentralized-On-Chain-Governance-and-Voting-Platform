@@ -1,0 +1,29 @@
+FROM node:18-alpine
+
+WORKDIR /app
+
+# Copy package files
+COPY package*.json ./
+
+# Install dependencies
+RUN npm install --legacy-peer-deps
+
+# Copy source files
+COPY contracts ./contracts
+COPY scripts ./scripts
+COPY test ./test
+COPY hardhat.config.js .
+COPY .env.example .env
+COPY entrypoint.sh .
+
+# Make entrypoint executable
+RUN chmod +x entrypoint.sh
+
+# Install curl for health checks
+RUN apk add --no-cache curl
+
+# Expose port for Hardhat node
+EXPOSE 8545
+
+# Run entrypoint script
+CMD ["./entrypoint.sh"]
